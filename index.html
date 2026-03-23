@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ovitrampas</title>
+
+<!-- Biblioteca para Excel -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+/* ===== ESTILO GERAL ===== */
+body {
+margin:0;
+font-family: Arial;
+background:#F0F8FF;
+}
+
+header {
+background:#4682B4;
+color:white;
+padding:15px;
+text-align:center;
+font-weight:bold;
+}
+
+/* Área de botões e busca */
+.controles {
+display:flex;
+flex-wrap:wrap;
+gap:8px;
+padding:10px;
+}
+
+input, button {
+padding:10px;
+border-radius:8px;
+border:1px solid #ccc;
+}
+
+/* Botões coloridos */
+button { color:white; font-weight:bold; }
+.btn-excel { background:#15803d; }
+.btn-import { background:#7c3aed; }
+.btn-pdf { background:#dc2626; }
+.btn-clear { background:#6b7280; }
+
+/* Tabela */
+.tabela-container { overflow-x:auto; padding:10px; }
+
+table {
+width:100%;
+min-width:1000px;
+border-collapse:collapse;
+background:white;
+table-layout:fixed;
+}
+
+th {
+background:#4682B4;
+color:white;
+padding:10px;
+position:sticky;
+top:0;
+}
+
+td {
+padding:6px;
+border:1px solid #000;
+text-align:center;
+white-space:nowrap;
+}
+
+/* Largura das colunas */
+th:nth-child(1), td:nth-child(1) { width:20px; }
+th:nth-child(2), td:nth-child(2) { width:150px; }
+th:nth-child(3), td:nth-child(3) { width:90px; }
+th:nth-child(4), td:nth-child(4) { width:100px; }
+th:nth-child(5), td:nth-child(5) { width:100px; }
+th:nth-child(6), td:nth-child(6) { width:30px; }
+th:nth-child(7), td:nth-child(7) { width:30px; }
+
+/* Inputs dentro da tabela */
+input[type="date"], input[type="number"] {
+width:80%;
+border:none;
+text-align:center;
+background:transparent;
+}
+
+/* Alerta */
+.alerta {
+background:#fee2e2;
+color:#b91c1c;
+text-align:center;
+padding:10px;
+font-weight:bold;
+display:none;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+        <h1 style="margin:0; font-size:28px;">OVITRAMPAS</h1>
+        <p style="margin:5px 0 0; font-size:16px;">Programa Municipal de Controle das Arboviroses • Mendes - RJ</p>
+    </header>
+
+<div id="alerta" class="alerta"></div>
+
+<div class="controles">
+<input id="busca" placeholder="Buscar..." onkeyup="filtrar()">
+<button class="btn-excel" onclick="exportar()">Excel</button>
+<button class="btn-import" onclick="importar()">Importar</button>
+<button class="btn-pdf" onclick="window.print()">PDF</button>
+<button class="btn-clear" onclick="limpar()">Limpar</button>
+</div>
+
+<div class="tabela-container">
+<table>
+<thead>
+<tr>
+<th>Nº</th>
+<th>Endereço</th>
+<th>Bairro</th>
+<th>Instalação</th>
+<th>Retirada</th>
+<th>Ovos</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="corpo"></tbody>
+</table>
+</div>
+
+<script>
+
+// ============================
+// 📦 CARREGAR DADOS SALVOS
+// ============================
+let dadosSalvos = JSON.parse(localStorage.getItem("ovi_app"));
+
+// Lista fixa (base do sistema)
+let listaFixa = [
+{id:1,endereco:"Borracharia do Haroldo",bairro:"Santa Rita"},
+{id:2,endereco:"Pousada do Barão",bairro:"Santa Rita"},
+{id:3,endereco:"Amabi",bairro:"Independência"},
+{id:4,endereco:"Campestre - Gleidson",bairro:"Independência"},
+{id:5,endereco:"RAZI JUNDI, 97",bairro:"Independência"},
+{id:6,endereco:"João Demetrio Xavier, 160",bairro:"Independência"},
+{id:7,endereco:"Creche Rolando",bairro:"Independência"},
+{id:8,endereco:"Madereira",bairro:"Independência"},
+{id:9,endereco:"Rua da Capela, 92",bairro:"Independência"},
+{id:10,endereco:"Rua S. Brandão",bairro:"Independência"},
+{id:11,endereco:"Condomínio Elias Braga",bairro:"Independência"},
+{id:12,endereco:"Igreja Catolica",bairro:"Ventania"},
+{id:13,endereco:"Rua Bela Vista 266",bairro:"Ventania"},
+{id:14,endereco:"Rua Bela Vista 362",bairro:"Ventania"},
+{id:15,endereco:"Vicente Duque 165",bairro:"Independência"},
+{id:16,endereco:"ESF",bairro:"Independência"},
+{id:17,endereco:"Deposito Lelei",bairro:"Independência"},
+{id:18,endereco:"Cemitério Municipal",bairro:"Centro"},
+{id:19,endereco:"Hospital Santa Maria",bairro:"Centro"},
+{id:20,endereco:"Escola Odete",bairro:"Santa Rita"},
+{id:21,endereco:"Creche Aridalto",bairro:"Santa Rita"},
+{id:22,endereco:"Casa Gabriel",bairro:"Santa Rita"},
+{id:23,endereco:"Hotel Madrid",bairro:"Centro"},
+{id:24,endereco:"Casa Shirley",bairro:"Cruzeiro"},
+{id:25,endereco:"Cemitério Irmandade",bairro:"Cruzeiro"},
+{id:26,endereco:"Prefeitura",bairro:"Centro"},
+{id:27,endereco:"Secretaria Saúde",bairro:"Centro"},
+{id:28,endereco:"Madereira Ana",bairro:"Independência"},
+{id:29,endereco:"Colégio Aragão",bairro:"Centro"},
+{id:30,endereco:"Alexandre Mecânico",bairro:"Centro"},
+{id:31,endereco:"Campo CIPEC",bairro:"Centro"},
+{id:32,endereco:"SAMU",bairro:"Centro"},
+{id:33,endereco:"ESF",bairro:"Vila Mariana"},
+{id:34,endereco:"Sec Transporte",bairro:"Humberto"},
+{id:35,endereco:"Entrada Transporte",bairro:"Humberto"},
+{id:36,endereco:"Almoxarifado",bairro:"Humberto"},
+{id:37,endereco:"Casa ACE",bairro:"Humberto"},
+{id:38,endereco:"ESF Maria Lopes",bairro:"Humberto"},
+{id:39,endereco:"ESF Humberto",bairro:"Humberto"},
+{id:40,endereco:"ESF Oscar",bairro:"Humberto"},
+{id:41,endereco:"Escola Anesio",bairro:"Água Fria"},
+{id:42,endereco:"ESF",bairro:"Água Fria"},
+{id:43,endereco:"Escola João Gourito",bairro:"Martins Costa"},
+{id:44,endereco:"ESF",bairro:"Martins Costa"},
+{id:45,endereco:"Escola Amelia",bairro:"Morsing"},
+{id:46,endereco:"ESF",bairro:"Morsing"},
+{id:47,endereco:"ESF",bairro:"Cinco Lagos"},
+{id:48,endereco:"Escola Maria Semedo",bairro:"Cinco Lagos"},
+{id:49,endereco:"ESF",bairro:"Santa Rosa"},
+{id:50,endereco:"Igreja Católica",bairro:"Santa Rita"}
+];
+
+// Se tiver dados salvos válidos, usa eles
+let ovitrampas = (dadosSalvos && dadosSalvos.length === 50)
+? dadosSalvos
+: listaFixa;
+
+// Garante que todos os campos existam
+ovitrampas = ovitrampas.map(o => ({
+...o,
+instalacao:o.instalacao||"",
+retirada:o.retirada||"",
+qtd:o.qtd||"",
+ok:o.ok||false
+}));
+
+// ============================
+// 💾 SALVAR DADOS
+// ============================
+function salvar(){
+localStorage.setItem("ovi_app", JSON.stringify(ovitrampas));
+}
+
+// Backup automático a cada 30s
+setInterval(()=>{
+localStorage.setItem("backup_ovi", JSON.stringify(ovitrampas));
+},30000);
+
+// ============================
+// 📅 DATA DE HOJE (corrigida)
+// ============================
+function hoje(){
+let d = new Date();
+d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+return d.toISOString().slice(0,10);
+}
+
+// Soma +7 dias
+function calc(d){
+if(!d) return "";
+let x = new Date(d);
+x.setDate(x.getDate()+7);
+return x.toISOString().slice(0,10);
+}
+
+// ============================
+// ✏️ ATUALIZAR DADOS
+// ============================
+function atualizar(id,campo,val){
+let o = ovitrampas.find(x=>x.id===id);
+o[campo]=val;
+
+// Se alterar instalação, recalcula retirada
+if(campo==="instalacao"){
+o.retirada = calc(val);
+}
+
+salvar();
+render();
+}
+
+// Alternar OK
+function ok(id){
+let o = ovitrampas.find(x=>x.id===id);
+o.ok=!o.ok;
+salvar();
+render();
+}
+
+// Cor baseada na quantidade
+function cor(q){
+q=parseInt(q)||0;
+if(q==0) return "#00BFFF";
+if(q<=20) return "#00FF7F";
+if(q<=50) return "#FFFF00";
+if(q<=100) return "#FF8C00";
+return "#FF0000";
+}
+
+// ============================
+// 🎨 RENDERIZAR TABELA
+// ============================
+function render(lista=null){
+
+let tbody=document.getElementById("corpo");
+tbody.innerHTML="";
+
+let dados=lista||ovitrampas;
+let hojeData=hoje();
+let atrasadas=0;
+let totalOvos=0;
+
+dados.forEach(o=>{
+
+let atrasada = o.retirada && o.retirada < hojeData && !o.ok;
+if(atrasada) atrasadas++;
+
+totalOvos += parseInt(o.qtd)||0;
+
+tbody.innerHTML+=`
+<tr style="${atrasada ? 'background:#fee2e2' : ''}">
+<td>${o.id}</td>
+<td>${o.endereco}</td>
+<td>${o.bairro}</td>
+
+<td><input type="date" value="${o.instalacao}" onchange="atualizar(${o.id},'instalacao',this.value)"></td>
+
+<td><input type="date" value="${o.retirada}" onchange="atualizar(${o.id},'retirada',this.value)"></td>
+
+<td style="background:${cor(o.qtd)};color:white;">
+<input type="number" value="${o.qtd}" onchange="atualizar(${o.id},'qtd',this.value)">
+</td>
+
+<td>
+<button onclick="ok(${o.id})" style="background:${o.ok ? '#16a34a' : '#9ca3af'}">
+${o.ok ? "✔ OK" : "Pendente"}
+</button>
+</td>
+</tr>
+`;
+});
+
+// Atualiza alerta
+let alerta=document.getElementById("alerta");
+
+if(atrasadas>0){
+alerta.style.display="block";
+alerta.innerText=`⚠️ ${atrasadas} atrasadas | 🥚 Total: ${totalOvos}`;
+}else{
+alerta.style.display="block";
+alerta.innerText=`🥚 Total de ovos: ${totalOvos}`;
+}
+}
+
+// ============================
+// 🔍 FILTRO DE BUSCA
+// ============================
+function filtrar(){
+let t=document.getElementById("busca").value.toLowerCase().trim();
+
+let lista=ovitrampas.filter(o =>
+`${o.id} ${o.endereco} ${o.bairro}`.toLowerCase().includes(t)
+);
+
+render(lista);
+}
+
+// ============================
+// 📤 EXPORTAR EXCEL
+// ============================
+function exportar(){
+let ws=XLSX.utils.json_to_sheet(ovitrampas);
+let wb=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,ws,"dados");
+XLSX.writeFile(wb,"ovitrampas.xlsx");
+}
+
+// ============================
+// 📥 IMPORTAR EXCEL (SEGURO)
+// ============================
+function importar(){
+
+let input=document.createElement("input");
+input.type="file";
+
+input.onchange=e=>{
+let r=new FileReader();
+
+r.onload=ev=>{
+let wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+
+// Lê dados importados
+let dadosImportados = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+
+// Reconstrói mantendo estrutura original
+ovitrampas = listaFixa.map(base => {
+
+let imp = dadosImportados.find(i => i.id === base.id) || {};
+
+return {
+...base,
+instalacao: imp.instalacao || "",
+retirada: imp.retirada || "",
+qtd: imp.qtd || "",
+ok: imp.ok === true || imp.ok === "TRUE"
+};
+
+});
+
+salvar();
+render();
+};
+
+r.readAsArrayBuffer(e.target.files[0]);
+};
+
+input.click();
+}
+
+// ============================
+// 🗑️ LIMPAR DADOS
+// ============================
+function limpar(){
+if(confirm("Apagar tudo?")){
+localStorage.removeItem("ovi_app");
+location.reload();
+}
+}
+
+// Inicializa tela
+render();
+
+</script>
+
+</body>
+</html>
